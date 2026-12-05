@@ -1,0 +1,38 @@
+name: Quality CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    name: Planner and artifact unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check Python syntax
+        run: python -m compileall -q studyflow tests
+      - name: Run functional and negative tests with detailed results
+        run: python -m unittest discover -s tests -v
+  integration:
+    name: CLI and independent artifact contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate fresh output from repository data
+        run: python -m studyflow plan --output dist
+      - name: Check actual report against input and scheduling constraints
+        run: python -m studyflow verify --output dist
+      - name: Check deterministic generation
+        run: |
+          python -m studyflow plan --output repeated
+          diff -r dist repeated
