@@ -7,14 +7,18 @@ permissions:
   contents: read
 jobs:
   unit-tests:
-    name: Planner and artifact unit tests
+    name: Planner and artifact tests (Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: ${{ matrix.python }}
       - name: Check Python syntax
         run: python -m compileall -q studyflow tests
       - name: Run functional and negative tests with detailed results

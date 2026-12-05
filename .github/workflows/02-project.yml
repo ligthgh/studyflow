@@ -10,6 +10,8 @@ jobs:
     name: Build study schedule and HTML dashboard
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      artifact-url: ${{ steps.upload.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,12 +22,14 @@ jobs:
       - name: Validate before upload
         run: python -m studyflow verify --output dist
       - name: Upload generated schedule and report
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: studyflow-report
           path: dist/
           if-no-files-found: error
           retention-days: 90
+          overwrite: true
   consume:
     name: Download and independently verify published report
     needs: generate
@@ -43,9 +47,12 @@ jobs:
       - name: Verify downloaded artifact against current input
         run: python -m studyflow verify --output received
       - name: Publish result summary in run
+        env:
+          ARTIFACT_URL: ${{ needs.generate.outputs.artifact-url }}
         run: |
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
+          import os
           from pathlib import Path
           s = json.loads(Path('received/plan.json').read_text(encoding='utf-8'))['summary']
           print('## StudyFlow — результат')
@@ -53,6 +60,8 @@ jobs:
           print(f'- Запланировано: {s["scheduled"]} / {s["required"]} мин')
           print(f'- Заданий под риском: {s["at_risk"]}')
           print(f'- Не распределено до дедлайнов: {s["remaining"]} мин')
-          print('- Скачать `studyflow-report` в разделе Artifacts; открыть report.html.')
+          print(f'- Коммит: `{os.environ["GITHUB_SHA"]}`')
+          print(f'- [Скачать studyflow-report]({os.environ["ARTIFACT_URL"]})')
+          print('- Распаковать архив и открыть report.html.')
           print('- Полученный артефакт проверен вторым job.')
           PY
